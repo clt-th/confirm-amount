@@ -64,7 +64,7 @@
                 <div>
                     <label for="nationalId" class="block text-sm font-medium text-slate-600 mb-2 text-center">เลขบัตรประจำตัวประชาชน 13 หลัก</label>
                     <input type="text" id="nationalId" maxlength="13" required inputmode="numeric" pattern="\d{13}" autocomplete="off"
-                           class="field text-center text-xl tracking-widest font-bold" placeholder="0000000000000">
+                           class="field text-center text-xl tracking-widest font-bold" placeholder="0-0000-00000-00-0">
                 </div>
                 <button type="submit" class="btn-3d btn-violet w-full py-4 text-lg">ตรวจสอบข้อมูล</button>
             </form>
@@ -227,7 +227,7 @@
  * ===================================================================== */
 const CONFIG = {
     // URL ของ Web app ที่ Deploy จาก Apps Script (ลงท้ายด้วย /exec)
-    API_URL: "PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE",
+    API_URL: "https://script.google.com/macros/s/AKfycbyRwsEe9LLDxZzCqRQhFw688Umu3V_1gFvzMNup8imPV1XCv13H0Ok0PLc_CghaTRLw/exec",
     // โลโก้: วางไฟล์ logo.png ไว้ข้าง index.html ใน repo (แนะนำ) ถ้าไม่มีจะลองใช้ลิงก์สำรองนี้
     LOGO_FALLBACK: "https://www.clt.or.th/uploads/contents/20250923154356.png"
 };
