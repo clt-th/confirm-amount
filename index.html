@@ -165,7 +165,8 @@
                         <th class="py-2 pr-3 font-medium">ปี พ.ศ.</th>
                         <th class="py-2 pr-3 font-medium text-right">สมาชิก</th>
                         <th class="py-2 pr-3 font-medium text-right">ยืนยันแล้ว</th>
-                        <th class="py-2 font-medium">ลิงก์</th>
+                        <th class="py-2 pr-3 font-medium">ลิงก์</th>
+                        <th class="py-2 font-medium"></th>
                     </tr>
                     </thead>
                     <tbody id="adm-years"></tbody>
@@ -541,6 +542,8 @@ function renderAdmin(d) {
         '</td><td class="py-2 pr-3 text-right">' + y.confirmed.toLocaleString("th-TH") +
         '</td><td class="py-2">' + (y.sheetUrl ? '<a class="text-violet-700 underline" target="_blank" rel="noopener" href="' + esc(y.sheetUrl) + '">ไฟล์ชีต</a>' : '<span class="text-red-600">เปิดไฟล์ชีตไม่ได้</span>') +
         (y.folderUrl ? ' · <a class="text-violet-700 underline" target="_blank" rel="noopener" href="' + esc(y.folderUrl) + '">โฟลเดอร์ PDF</a>' : "") +
+        '</td><td class="py-2">' + (y.ownFile || y.missing ? '<span class="text-xs text-slate-400">ไฟล์แยกแล้ว</span>'
+            : '<button type="button" class="move-year text-xs px-3 py-1 rounded-lg border border-violet-200 text-violet-700 hover:bg-violet-50" data-year="' + y.year + '">ย้ายไปไฟล์ใหม่</button>') +
         "</td></tr>"
     ).join("");
 
@@ -552,6 +555,25 @@ function renderAdmin(d) {
     $("adm-new-year").value = d.suggestedYear;
     loadEditor(d);
 }
+
+$("adm-years").addEventListener("click", async (e) => {
+    const btn = e.target.closest(".move-year");
+    if (!btn) return;
+    const year = btn.dataset.year;
+    const ask = await Swal.fire({
+        title: "ย้ายปี " + year + " ไปไฟล์ใหม่?",
+        text: "ระบบจะคัดลอกแท็บ “ยืนยันยอด " + year + "” (รวมข้อมูลและสถานะการยืนยัน) ไปเป็นไฟล์ Google Sheet ใหม่ แล้วเปลี่ยนชื่อแท็บเดิมเป็น “สำรอง” ไม่ลบทิ้ง",
+        icon: "question", showCancelButton: true, confirmButtonText: "ย้ายเลย", cancelButtonText: "ยกเลิก", confirmButtonColor: "#6d28d9"
+    });
+    if (!ask.isConfirmed) return;
+    loading("กำลังย้ายข้อมูล...");
+    try {
+        const r = await api("adminMoveYear", { password: state.adminPw, year: year });
+        await loadConfig();
+        await refreshAdmin(false);
+        Swal.fire({ icon: "success", title: "สำเร็จ", text: r.message });
+    } catch (err) { Swal.fire("ผิดพลาด", err.message, "error"); }
+});
 
 $("adm-set-year").addEventListener("change", () => {
     const y = adminData && adminData.years.find((x) => String(x.year) === $("adm-set-year").value);
