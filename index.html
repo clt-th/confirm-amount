@@ -214,6 +214,35 @@
             <p class="text-sm text-slate-500">ชีตจะชื่อ “ยืนยันยอด &lt;ปี&gt;” และโฟลเดอร์จะชื่อ “ยืนยันยอด สอ.สสท. &lt;ปี&gt;” ในโฟลเดอร์ที่กำหนดไว้</p>
             <button type="submit" class="btn-3d btn-violet px-6 py-3">สร้างปีใหม่</button>
         </form>
+
+        <div class="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm space-y-6">
+            <div>
+                <h3 class="font-bold text-slate-800">รายการเงินฝากและเงินกู้ที่แสดงให้สมาชิก</h3>
+                <p class="text-sm text-slate-500 mt-1">เพิ่ม ลบ เปลี่ยนชื่อ หรือเลือกคอลัมน์ในชีตปีที่ใช้งานอยู่ได้เอง ลากที่ไอคอนด้านซ้าย (หรือกดลูกศร) เพื่อเรียงลำดับ แล้วกด “บันทึกรายการ”</p>
+            </div>
+
+            <div>
+                <div class="font-semibold text-violet-700 mb-2">ทุนเรือนหุ้นและเงินฝาก</div>
+                <div id="items-assets"></div>
+                <button type="button" id="add-assets" class="px-4 py-2 rounded-xl border border-violet-200 text-violet-700 font-medium hover:bg-violet-50">+ เพิ่มรายการเงินฝาก</button>
+            </div>
+
+            <div>
+                <div class="font-semibold text-orange-700 mb-2">ภาระหนี้สิน (เงินกู้)</div>
+                <div id="items-loans"></div>
+                <button type="button" id="add-loans" class="px-4 py-2 rounded-xl border border-orange-200 text-orange-700 font-medium hover:bg-orange-50">+ เพิ่มรายการเงินกู้</button>
+            </div>
+
+            <div id="items-unused-box" class="hidden rounded-2xl bg-amber-50 border border-amber-100 p-4 text-sm text-amber-800">
+                คอลัมน์ในชีตที่ยังไม่ได้ใช้แสดง: <span id="items-unused"></span>
+            </div>
+
+            <div class="flex flex-wrap gap-3">
+                <button type="button" id="saveItems" class="btn-3d btn-violet px-6 py-3">บันทึกรายการ</button>
+                <button type="button" id="tidySheet" class="px-5 py-3 rounded-2xl border-2 border-slate-200 text-slate-600 font-bold hover:bg-slate-50">จัดคอลัมน์ “ลายมือชื่อ” ไว้ท้ายสุดของชีต</button>
+            </div>
+            <p class="text-xs text-slate-400">ระบบหาคอลัมน์ “ลายมือชื่อ” และ “ลิงก์ PDF” จากชื่อหัวตาราง ถ้ายังไม่มีจะสร้างต่อท้ายตารางให้เอง ปุ่มจัดคอลัมน์ใช้เมื่อเพิ่มคอลัมน์ใหม่ในชีตแล้วอยากให้ลายมือชื่ออยู่ท้ายสุดอีกครั้ง</p>
+        </div>
     </section>
 </div>
 
@@ -238,6 +267,7 @@ const DEMO = !CONFIG.API_URL || CONFIG.API_URL.indexOf("PASTE_") === 0;
 const ASSETS = [
     ["ทุนเรือนหุ้น", "ทุนเรือนหุ้น", true],
     ["เงินรับฝากออมทรัพย์", "รับฝากค.ออม"],
+    ["เงินรับฝากโครงการส่งเสริมเงินออม", "รับฝากโครงการส่งเสริมเงินออม"],
     ["เงินรับฝากออมทรัพย์พิเศษ", "รับฝากออมพิเศษ"],
     ["โครงการสุขใจเพื่อวัยเกษียณ 1", "ออมสุขใจวัยเกษียณ(1)"],
     ["โครงการสุขใจเพื่อวัยเกษียณ 2", "ออมสุขใจวัยเกษียณ(2)"],
@@ -253,7 +283,10 @@ const LOANS = [
     ["เงินกู้สามัญ (พัฒนาครอบครัว)", "พ.ครอบครัว"],
     ["เงินกู้สามัญ (ซื้อรถยนต์)", "ซื้อรถยนต์"],
     ["เงินกู้สามัญ (อาชีพเสริม)", "อาชีพเสริม"],
-    ["เงินกู้สามัญ (อุปกรณ์ไอที)", "ซื้ออุปกรณ์ไอที"]
+    ["เงินกู้สามัญ (อุปกรณ์ไอที)", "ซื้ออุปกรณ์ไอที"],
+    ["เงินกู้การเคหะสงเคราะห์", "การเคหะสงเคราะห์"],
+    ["เงินกู้ช่วยเหลือน้ำท่วม", "ช่วยเหลือน้ำท่วม"],
+    ["เงินกู้รับชำระหนี้คนค้ำ", "รับชำระหนี้คนค้ำ"]
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -349,19 +382,35 @@ $("search-form").addEventListener("submit", async (e) => {
     }
 });
 
+// หาค่าจากหัวตารางที่ตรงกันพอดี ถ้าไม่เจอให้ลองหัวตารางที่ขึ้นต้นด้วยข้อความนั้น (กันพิมพ์ชื่อไม่ครบ)
+function getField(f, key) {
+    if (key in f) return f[key];
+    const k = Object.keys(f).find((name) => name.indexOf(key) === 0);
+    return k ? f[k] : "";
+}
+
 function rowsHtml(list, f, valueClass) {
     return list.map((r) =>
         '<div class="row-item"><span class="data-label">' + esc(r[0]) +
-        '</span><span class="data-value ' + (valueClass || "") + '">' + esc(formatCurrency(f[r[1]])) + "</span></div>"
+        '</span><span class="data-value ' + (valueClass || "") + '">' + esc(formatCurrency(getField(f, r[1]))) + "</span></div>"
     ).join("");
+}
+
+function currentItems() {
+    const it = state.config && state.config.items;
+    if (it && it.assets && it.loans) {
+        return { assets: it.assets.map((x) => [x.label, x.header]), loans: it.loans.map((x) => [x.label, x.header]) };
+    }
+    return { assets: ASSETS, loans: LOANS };          // ค่าสำรองเมื่อเซิร์ฟเวอร์ยังไม่ส่งรายการมา
 }
 
 function renderMember() {
     const f = state.member.fields;
+    const items = currentItems();
     $("memberName").textContent = f["ชื่อสมาชิก"] || "-";
     $("memberIdDisplay").textContent = f["ทะเบียน"] || "-";
-    $("assets-list").innerHTML = rowsHtml(ASSETS, f, "");
-    $("loans-list").innerHTML = rowsHtml(LOANS, f, "text-orange-600");
+    $("assets-list").innerHTML = rowsHtml(items.assets, f, "");
+    $("loans-list").innerHTML = rowsHtml(items.loans, f, "text-orange-600");
     $("agreement").checked = false;
     setConfirmedView(state.member.confirmedText);
     show("data-view");
@@ -501,6 +550,7 @@ function renderAdmin(d) {
     $("adm-set-asof").value = d.asOf;
     $("adm-new-source").innerHTML = '<option value="">ปีล่าสุด (อัตโนมัติ)</option>' + opts;
     $("adm-new-year").value = d.suggestedYear;
+    loadEditor(d);
 }
 
 $("adm-set-year").addEventListener("change", () => {
@@ -543,6 +593,153 @@ $("adm-create-form").addEventListener("submit", async (e) => {
     } catch (err) { Swal.fire("ผิดพลาด", err.message, "error"); }
 });
 
+/* ---------- ตัวแก้ไขรายการเงินฝาก/เงินกู้ ---------- */
+let editItems = { assets: [], loans: [] };
+let adminColumns = [];
+let dragInfo = null;
+
+function loadEditor(d) {
+    const src = d.items || { assets: ASSETS.map((x) => ({ label: x[0], header: x[1] })), loans: LOANS.map((x) => ({ label: x[0], header: x[1] })) };
+    editItems = JSON.parse(JSON.stringify(src));
+    adminColumns = d.columns || [];
+    renderEditor();
+}
+
+function renderEditor() {
+    renderGroup("assets");
+    renderGroup("loans");
+    const used = editItems.assets.concat(editItems.loans).map((x) => x.header);
+    const unused = adminColumns.filter((c) => !used.some((h) => h === c.header || (h && c.header.indexOf(h) === 0)));
+    $("items-unused").textContent = unused.map((c) => c.label).join(" , ");
+    $("items-unused-box").classList.toggle("hidden", unused.length === 0);
+}
+
+const ICON_GRIP = '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+const ICON_UP = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>';
+const ICON_DOWN = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>';
+
+function columnOptions(header) {
+    let html = '<option value="">— เลือกคอลัมน์ —</option>';
+    const found = adminColumns.some((c) => c.header === header);
+    if (header && !found) html += '<option value="' + esc(header) + '" selected>(ไม่พบในชีต) ' + esc(header) + "</option>";
+    adminColumns.forEach((c) => {
+        html += '<option value="' + esc(c.header) + '"' + (c.header === header ? " selected" : "") + ">" + esc(c.label) + "</option>";
+    });
+    return html;
+}
+
+function moveItem(g, from, to) {
+    const list = editItems[g];
+    if (to < 0 || to >= list.length || from === to) return;
+    list.splice(to, 0, list.splice(from, 1)[0]);
+    renderGroup(g);
+}
+
+function renderGroup(g) {
+    const box = $("items-" + g);
+    box.innerHTML = "";
+    editItems[g].forEach((it, i) => {
+        const row = document.createElement("div");
+        row.className = "flex flex-wrap items-center gap-2 p-2 mb-2 rounded-2xl border border-slate-100 bg-slate-50";
+        row.innerHTML =
+            '<span class="handle cursor-grab text-slate-400 px-1" title="ลากเพื่อเรียงลำดับ">' + ICON_GRIP + "</span>" +
+            '<div class="flex flex-col gap-1">' +
+              '<button type="button" class="up w-7 h-6 rounded-lg bg-white border border-slate-200 text-slate-500 flex items-center justify-center hover:bg-violet-50" title="เลื่อนขึ้น">' + ICON_UP + "</button>" +
+              '<button type="button" class="down w-7 h-6 rounded-lg bg-white border border-slate-200 text-slate-500 flex items-center justify-center hover:bg-violet-50" title="เลื่อนลง">' + ICON_DOWN + "</button>" +
+            "</div>" +
+            '<input type="text" class="field lbl flex-1 min-w-[10rem]" style="padding:.5rem .9rem" placeholder="ชื่อที่แสดงให้สมาชิก" value="' + esc(it.label) + '">' +
+            '<select class="field col flex-1 min-w-[10rem]" style="padding:.5rem .9rem">' + columnOptions(it.header) + "</select>" +
+            '<button type="button" class="del px-3 py-2 rounded-xl text-red-600 font-medium hover:bg-red-50">ลบ</button>';
+
+        const lbl = row.querySelector(".lbl");
+        const col = row.querySelector(".col");
+        lbl.addEventListener("input", () => { it.label = lbl.value; });
+        col.addEventListener("change", () => {
+            it.header = col.value;
+            if (!lbl.value.trim() && col.value) {          // ยังไม่ตั้งชื่อ → ใช้ชื่อคอลัมน์เป็นชื่อเริ่มต้น
+                const c = adminColumns.find((x) => x.header === col.value);
+                if (c) { it.label = c.label; lbl.value = c.label; }
+            }
+            renderEditorUnusedOnly();
+        });
+        row.querySelector(".up").addEventListener("click", () => moveItem(g, i, i - 1));
+        row.querySelector(".down").addEventListener("click", () => moveItem(g, i, i + 1));
+        row.querySelector(".del").addEventListener("click", () => { editItems[g].splice(i, 1); renderEditor(); });
+
+        // ลากเพื่อเรียง (เฉพาะเมื่อจับที่ไอคอนด้านซ้าย เพื่อไม่ให้รบกวนการเลือกข้อความในช่องกรอก)
+        const handle = row.querySelector(".handle");
+        handle.addEventListener("mousedown", () => { row.draggable = true; });
+        row.addEventListener("dragstart", (e) => {
+            dragInfo = { g: g, i: i };
+            e.dataTransfer.effectAllowed = "move";
+            e.dataTransfer.setData("text/plain", String(i));
+            row.classList.add("opacity-50");
+        });
+        row.addEventListener("dragend", () => { row.draggable = false; row.classList.remove("opacity-50"); dragInfo = null; });
+        row.addEventListener("dragover", (e) => {
+            if (dragInfo && dragInfo.g === g) { e.preventDefault(); row.classList.add("ring-2", "ring-violet-300"); }
+        });
+        row.addEventListener("dragleave", () => row.classList.remove("ring-2", "ring-violet-300"));
+        row.addEventListener("drop", (e) => {
+            e.preventDefault();
+            row.classList.remove("ring-2", "ring-violet-300");
+            if (dragInfo && dragInfo.g === g) moveItem(g, dragInfo.i, i);
+        });
+        box.appendChild(row);
+    });
+    if (!editItems[g].length) box.innerHTML = '<div class="text-sm text-slate-400 mb-2">ยังไม่มีรายการ</div>';
+}
+
+function renderEditorUnusedOnly() {
+    const used = editItems.assets.concat(editItems.loans).map((x) => x.header);
+    const unused = adminColumns.filter((c) => !used.some((h) => h === c.header || (h && c.header.indexOf(h) === 0)));
+    $("items-unused").textContent = unused.map((c) => c.label).join(" , ");
+    $("items-unused-box").classList.toggle("hidden", unused.length === 0);
+}
+
+["assets", "loans"].forEach((g) => {
+    $("add-" + g).addEventListener("click", () => {
+        editItems[g].push({ label: "", header: "" });
+        renderGroup(g);
+        const inputs = $("items-" + g).querySelectorAll(".lbl");
+        inputs[inputs.length - 1].focus();
+    });
+});
+
+$("saveItems").addEventListener("click", async () => {
+    const groups = [["assets", "เงินฝาก"], ["loans", "เงินกู้"]];
+    for (const [g, name] of groups) {
+        for (let i = 0; i < editItems[g].length; i++) {
+            const it = editItems[g][i];
+            if (!it.label.trim() || !it.header) {
+                return Swal.fire("ข้อมูลไม่ครบ", "รายการ" + name + " ลำดับที่ " + (i + 1) + " ต้องมีทั้งชื่อที่แสดงและคอลัมน์", "warning");
+            }
+        }
+    }
+    loading("กำลังบันทึกรายการ...");
+    try {
+        const r = await api("adminSaveItems", { password: state.adminPw, items: editItems });
+        await loadConfig();
+        await refreshAdmin(false);
+        Swal.fire({ icon: "success", title: "สำเร็จ", text: r.message });
+    } catch (err) { Swal.fire("ผิดพลาด", err.message, "error"); }
+});
+
+$("tidySheet").addEventListener("click", async () => {
+    const ask = await Swal.fire({
+        title: "จัดคอลัมน์ลายมือชื่อ?",
+        text: "ระบบจะย้ายคอลัมน์ “ลายมือชื่อ” และ “ลิงก์ PDF” ไปไว้ท้ายสุดของชีตปีที่ใช้งานอยู่ (ข้อมูลย้ายไปพร้อมกัน)",
+        icon: "question", showCancelButton: true, confirmButtonText: "จัดเลย", cancelButtonText: "ยกเลิก", confirmButtonColor: "#6d28d9"
+    });
+    if (!ask.isConfirmed) return;
+    loading("กำลังจัดคอลัมน์...");
+    try {
+        const r = await api("adminTidySheet", { password: state.adminPw });
+        await refreshAdmin(false);
+        Swal.fire({ icon: "success", title: "สำเร็จ", text: r.message });
+    } catch (err) { Swal.fire("ผิดพลาด", err.message, "error"); }
+});
+
 $("adminLink").addEventListener("click", openAdmin);
 $("adminExit").addEventListener("click", () => { state.adminPw = ""; show("search-view"); });
 
@@ -563,9 +760,12 @@ async function demoApi(action, p) {
         case "confirm": return { ok: true, confirmedText: "ยืนยันออนไลน์: " + stamp };
         default:
             if (p.password !== "demo") throw new Error("รหัสผ่านไม่ถูกต้อง (โหมดทดลองใช้รหัส demo)");
+            if (action === "adminSaveItems") { demo.items = p.items; return { ok: true, message: "บันทึกรายการแล้ว (โหมดทดลอง)" }; }
+            if (action === "adminTidySheet") return { ok: true, message: "จัดคอลัมน์เรียบร้อย (โหมดทดลอง)" };
             if (action === "adminSetYear") { demo.year = Number(p.year); demo.asOf = p.asOf || ("31 ธันวาคม " + p.year); return { ok: true, message: "ตั้งปีที่ยืนยันยอดเป็น " + p.year + " แล้ว" }; }
             if (action === "adminCreateYear") { demo.years.push(Number(p.year)); if (p.activate) { demo.year = Number(p.year); demo.asOf = p.asOf || ("31 ธันวาคม " + p.year); } return { ok: true, message: "สร้างแผ่นงานและโฟลเดอร์เรียบร้อย (โหมดทดลอง)" }; }
-            return { ok: true, activeYear: demo.year, asOf: demo.asOf, suggestedYear: Math.max.apply(null, demo.years) + 1,
+            return { ok: true, activeYear: demo.year, asOf: demo.asOf, items: demo.items || undefined,
+                columns: ASSETS.concat(LOANS).map((x) => ({ header: x[1], label: x[1] })), suggestedYear: Math.max.apply(null, demo.years) + 1,
                 years: demo.years.map((y) => ({ year: y, members: 1200, confirmed: y === 2567 ? 1100 : 35, asOf: "31 ธันวาคม " + y, sheetUrl: "#", folderUrl: "#" })) };
     }
 }
