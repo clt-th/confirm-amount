@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบยืนยันยอดออนไลน์ | สหกรณ์ออมทรัพย์สันนิบาตสหกรณ์แห่งประเทศไทย</title>
+
+    <!-- ฟอนต์เดียวทั้งระบบ: Noto Sans Thai -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { theme: { extend: { fontFamily: { sans: ['"Noto Sans Thai"', 'sans-serif'] } } } };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        /* บังคับทุกองค์ประกอบ (รวม SweetAlert2 และฟอร์ม) ให้ใช้ Noto Sans Thai ฟอนต์เดียว */
+        *, *::before, *::after { font-family: 'Noto Sans Thai', sans-serif !important; }
+        body { background: #f5f3ff; color: #1e293b; }
+
+        .row-item { display: flex; justify-content: space-between; align-items: center; gap: .75rem;
+                    padding: .6rem 0; border-bottom: 1px solid #f1f5f9; width: 100%; }
+        .row-item:last-child { border-bottom: 0; }
+        .data-label { color: #64748b; font-size: .95rem; text-align: left; }
+        .data-value { font-weight: 700; font-size: 1.05rem; text-align: right; white-space: nowrap; color: #1e293b; }
+
+        .btn-3d { transition: transform .08s, box-shadow .08s; color: #fff; font-weight: 700; border-radius: 1rem; }
+        .btn-3d:active { transform: translateY(4px); }
+        .btn-violet { background: #6d28d9; box-shadow: 0 6px 0 #4c1d95; }
+        .btn-violet:hover { background: #5b21b6; }
+        .btn-violet:active { box-shadow: 0 2px 0 #4c1d95; }
+        .btn-emerald { background: #059669; box-shadow: 0 6px 0 #065f46; }
+        .btn-emerald:hover { background: #047857; }
+        .btn-emerald:active { box-shadow: 0 2px 0 #065f46; }
+
+        .field { width: 100%; padding: .65rem 1rem; background: #f8fafc; border: 1px solid #e2e8f0;
+                 border-radius: 1rem; outline: none; transition: all .15s; }
+        .field:focus { border-color: #7c3aed; box-shadow: 0 0 0 4px rgba(124, 58, 237, .12); }
+        .swal2-popup { border-radius: 1.5rem !important; }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+
+<div id="app" class="max-w-4xl mx-auto">
+
+    <!-- ===================== หน้าค้นหา ===================== -->
+    <section id="search-view">
+        <header class="text-center mb-8">
+            <img class="logo w-24 h-24 mx-auto mb-4 object-contain" alt="โลโก้สหกรณ์">
+            <h1 class="text-2xl md:text-3xl font-bold text-slate-800">ระบบยืนยันยอดทางอิเล็กทรอนิกส์</h1>
+            <p class="text-slate-500">สหกรณ์ออมทรัพย์สันนิบาตสหกรณ์แห่งประเทศไทย จำกัด</p>
+            <p class="mt-2 inline-block px-4 py-1 rounded-full bg-violet-100 text-violet-700 font-semibold text-sm">
+                ยืนยันยอดประจำปี <span class="year-text">-</span>
+            </p>
+        </header>
+
+        <div class="bg-white rounded-3xl shadow-xl shadow-violet-200/60 p-8 border border-violet-100 max-w-md mx-auto">
+            <form id="search-form" class="space-y-5">
+                <div>
+                    <label for="nationalId" class="block text-sm font-medium text-slate-600 mb-2 text-center">เลขบัตรประจำตัวประชาชน 13 หลัก</label>
+                    <input type="text" id="nationalId" maxlength="13" required inputmode="numeric" pattern="\d{13}" autocomplete="off"
+                           class="field text-center text-xl tracking-widest font-bold" placeholder="0000000000000">
+                </div>
+                <button type="submit" class="btn-3d btn-violet w-full py-4 text-lg">ตรวจสอบข้อมูล</button>
+            </form>
+        </div>
+    </section>
+
+    <!-- ===================== หน้าแสดงยอด ===================== -->
+    <section id="data-view" class="hidden space-y-6">
+
+        <!-- พื้นที่ที่ถูกแปลงเป็น PDF -->
+        <div id="capture" class="bg-white rounded-3xl p-6 md:p-8 space-y-6 border border-slate-100">
+            <div class="flex items-center gap-4 border-b border-slate-100 pb-5">
+                <img class="logo w-16 h-16 object-contain shrink-0" alt="โลโก้สหกรณ์">
+                <div>
+                    <div class="font-bold text-slate-800 text-lg leading-tight">สหกรณ์ออมทรัพย์สันนิบาตสหกรณ์แห่งประเทศไทย จำกัด</div>
+                    <div class="text-slate-500 text-sm">หนังสือยืนยันยอด ประจำปี <span class="year-text"></span> · ณ วันที่ <span class="asof-text"></span></div>
+                </div>
+            </div>
+
+            <div>
+                <h2 id="memberName" class="text-2xl font-bold text-slate-800"></h2>
+                <p class="text-slate-500">ทะเบียนสมาชิก: <span id="memberIdDisplay" class="font-bold text-violet-700"></span></p>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-6 items-start">
+                <div class="rounded-3xl border border-slate-100 overflow-hidden">
+                    <div class="bg-violet-50 px-6 py-4 border-b border-violet-100">
+                        <h4 class="font-bold text-violet-700 flex items-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            ทุนเรือนหุ้นและเงินฝาก
+                        </h4>
+                    </div>
+                    <div id="assets-list" class="p-6"></div>
+                </div>
+
+                <div class="rounded-3xl border border-slate-100 overflow-hidden">
+                    <div class="bg-orange-50 px-6 py-4 border-b border-orange-100">
+                        <h4 class="font-bold text-orange-700 flex items-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            ภาระหนี้สิน (เงินกู้)
+                        </h4>
+                    </div>
+                    <div id="loans-list" class="p-6"></div>
+                </div>
+            </div>
+
+            <!-- ตราประทับการยืนยัน: แสดงเมื่อยืนยันแล้ว และปรากฏใน PDF -->
+            <div id="stamp" class="hidden text-center p-5 rounded-2xl border-2 border-dashed border-emerald-600 text-emerald-700">
+                <div class="font-bold text-lg">✓ ยืนยันยอดเรียบร้อยแล้ว</div>
+                <div id="stamp-text" class="text-sm mt-1"></div>
+            </div>
+        </div>
+
+        <!-- ส่วนยืนยัน -->
+        <div id="confirmation-section" class="bg-emerald-50 rounded-3xl p-8 border border-emerald-100 text-center">
+            <form id="confirm-form" class="space-y-5">
+                <label class="flex items-start justify-center cursor-pointer text-left max-w-lg mx-auto">
+                    <input id="agreement" type="checkbox" required class="w-6 h-6 mt-1 shrink-0 rounded border-emerald-300 accent-emerald-600">
+                    <span class="ml-3 text-slate-700 font-medium">
+                        ข้าพเจ้าขอยืนยันจำนวนเงินที่เป็นหนี้ เงินฝาก และทุนเรือนหุ้น
+                        ณ วันที่ <span class="asof-text"></span> ถูกต้องครบถ้วนทุกประการ
+                    </span>
+                </label>
+                <button type="submit" class="btn-3d btn-emerald w-full max-w-sm mx-auto block py-4">ยืนยันยอดเงินถูกต้อง</button>
+            </form>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-3">
+            <button id="exportPdfButton" class="py-4 border-2 border-slate-200 bg-white text-slate-600 rounded-2xl font-bold hover:bg-slate-50 transition-colors flex items-center justify-center">
+                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                ดาวน์โหลดเอกสาร (PDF)
+            </button>
+            <button id="backButton" class="py-4 border-2 border-slate-200 bg-white text-slate-600 rounded-2xl font-bold hover:bg-slate-50 transition-colors">
+                ค้นหาสมาชิกรายอื่น
+            </button>
+        </div>
+    </section>
+
+    <!-- ===================== หน้าตั้งค่า (เจ้าหน้าที่) ===================== -->
+    <section id="admin-view" class="hidden space-y-6">
+        <div class="flex items-center justify-between">
+            <h2 class="text-2xl font-bold text-slate-800">ตั้งค่าระบบยืนยันยอด</h2>
+            <button id="adminExit" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 font-medium hover:bg-slate-50">← กลับหน้าหลัก</button>
+        </div>
+
+        <div class="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm">
+            <div class="text-slate-500 text-sm">ปีที่เปิดให้ยืนยันยอดอยู่ตอนนี้</div>
+            <div class="text-4xl font-bold text-violet-700" id="adm-active-year">-</div>
+            <div class="text-slate-500 text-sm mt-1">ณ วันที่ <span id="adm-active-asof"></span></div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm">
+            <h3 class="font-bold text-slate-800 mb-4">ปีที่มีอยู่ในระบบ</h3>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                    <tr class="text-slate-500 text-left border-b border-slate-100">
+                        <th class="py-2 pr-3 font-medium">ปี พ.ศ.</th>
+                        <th class="py-2 pr-3 font-medium text-right">สมาชิก</th>
+                        <th class="py-2 pr-3 font-medium text-right">ยืนยันแล้ว</th>
+                        <th class="py-2 font-medium">ลิงก์</th>
+                    </tr>
+                    </thead>
+                    <tbody id="adm-years"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <form id="adm-set-form" class="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm space-y-4">
+            <h3 class="font-bold text-slate-800">เปลี่ยนปีที่เปิดให้ยืนยันยอด</h3>
+            <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm text-slate-600 mb-1" for="adm-set-year">เลือกปี พ.ศ.</label>
+                    <select id="adm-set-year" class="field" required></select>
+                </div>
+                <div>
+                    <label class="block text-sm text-slate-600 mb-1" for="adm-set-asof">ข้อความ “ณ วันที่”</label>
+                    <input id="adm-set-asof" class="field" type="text" placeholder="31 ธันวาคม 2568">
+                </div>
+            </div>
+            <button type="submit" class="btn-3d btn-violet px-6 py-3">บันทึกปีที่ใช้งาน</button>
+        </form>
+
+        <form id="adm-create-form" class="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm space-y-4">
+            <h3 class="font-bold text-slate-800">สร้างปีใหม่ (สร้างชีต + โฟลเดอร์เก็บ PDF)</h3>
+            <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm text-slate-600 mb-1" for="adm-new-year">ปี พ.ศ. ที่ต้องการสร้าง</label>
+                    <input id="adm-new-year" class="field" type="number" min="2500" max="2700" required>
+                </div>
+                <div>
+                    <label class="block text-sm text-slate-600 mb-1" for="adm-new-asof">ข้อความ “ณ วันที่”</label>
+                    <input id="adm-new-asof" class="field" type="text" placeholder="ถ้าเว้นว่าง = 31 ธันวาคม ตามปี">
+                </div>
+                <div>
+                    <label class="block text-sm text-slate-600 mb-1" for="adm-new-source">คัดลอกโครงสร้างจากปี</label>
+                    <select id="adm-new-source" class="field"></select>
+                </div>
+                <div>
+                    <span class="block text-sm text-slate-600 mb-1">รูปแบบการคัดลอก</span>
+                    <label class="flex items-center gap-2 py-1"><input type="radio" name="adm-mode" value="headers" checked class="accent-violet-600"> เฉพาะหัวตาราง (วางข้อมูลยอดใหม่เอง)</label>
+                    <label class="flex items-center gap-2 py-1"><input type="radio" name="adm-mode" value="copy" class="accent-violet-600"> คัดลอกรายชื่อและยอดทั้งหมด (ล้างสถานะการยืนยัน)</label>
+                </div>
+            </div>
+            <label class="flex items-center gap-2"><input id="adm-new-activate" type="checkbox" checked class="accent-violet-600"> ตั้งเป็นปีที่เปิดให้ยืนยันยอดทันที</label>
+            <p class="text-sm text-slate-500">ชีตจะชื่อ “ยืนยันยอด &lt;ปี&gt;” และโฟลเดอร์จะชื่อ “ยืนยันยอด สอ.สสท. &lt;ปี&gt;” ในโฟลเดอร์ที่กำหนดไว้</p>
+            <button type="submit" class="btn-3d btn-violet px-6 py-3">สร้างปีใหม่</button>
+        </form>
+    </section>
+</div>
+
+<footer class="mt-12 text-center text-slate-400 text-sm pb-10">
+    <p>© <span id="current-year"></span> สหกรณ์ออมทรัพย์สันนิบาตสหกรณ์แห่งประเทศไทย จำกัด</p>
+    <p class="mt-1"><button id="adminLink" class="underline underline-offset-2 hover:text-violet-600">สำหรับเจ้าหน้าที่: ตั้งค่าระบบ</button></p>
+</footer>
+
+<script>
+/* =====================================================================
+ * การตั้งค่า — แก้ 2 ค่านี้เท่านั้น
+ * ===================================================================== */
+const CONFIG = {
+    // URL ของ Web app ที่ Deploy จาก Apps Script (ลงท้ายด้วย /exec)
+    API_URL: "PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE",
+    // โลโก้: วางไฟล์ logo.png ไว้ข้าง index.html ใน repo (แนะนำ) ถ้าไม่มีจะลองใช้ลิงก์สำรองนี้
+    LOGO_FALLBACK: "https://www.clt.or.th/uploads/contents/20250923154356.png"
+};
+const DEMO = !CONFIG.API_URL || CONFIG.API_URL.indexOf("PASTE_") === 0;
+
+/* รายการที่แสดง: [ป้ายชื่อ, ชื่อหัวคอลัมน์ในชีต (ตัดช่องว่างทั้งหมดออกแล้ว)] */
+const ASSETS = [
+    ["ทุนเรือนหุ้น", "ทุนเรือนหุ้น", true],
+    ["เงินรับฝากออมทรัพย์", "รับฝากค.ออม"],
+    ["เงินรับฝากออมทรัพย์พิเศษ", "รับฝากออมพิเศษ"],
+    ["โครงการสุขใจเพื่อวัยเกษียณ 1", "ออมสุขใจวัยเกษียณ(1)"],
+    ["โครงการสุขใจเพื่อวัยเกษียณ 2", "ออมสุขใจวัยเกษียณ(2)"],
+    ["โครงการเงินประกันมั่นคง", "เงินประกันมั่นคง"]
+];
+const LOANS = [
+    ["เงินกู้ฉุกเฉิน", "เงินกู้ฉุกเฉิน"],
+    ["เงินกู้ฉุกเฉิน (ฌาปนกิจ)", "เงินกู้ฉุกเฉินฌาปนกิจ"],
+    ["เงินกู้สามัญ", "เงินกู้สามัญ"],
+    ["เงินกู้สามัญ (ชำระบัตรเครดิต)", "คุณภาพชิวิต"],
+    ["เงินกู้สามัญ (เพื่อสวัสดิการ)", "สวัสดิการ"],
+    ["เงินกู้สามัญ (การท่องเที่ยว)", "ท่องเที่ยว"],
+    ["เงินกู้สามัญ (พัฒนาครอบครัว)", "พ.ครอบครัว"],
+    ["เงินกู้สามัญ (ซื้อรถยนต์)", "ซื้อรถยนต์"],
+    ["เงินกู้สามัญ (อาชีพเสริม)", "อาชีพเสริม"],
+    ["เงินกู้สามัญ (อุปกรณ์ไอที)", "ซื้ออุปกรณ์ไอที"]
+];
+
+const $ = (id) => document.getElementById(id);
+const state = { config: null, member: null, nationalId: "", adminPw: "" };
+
+/* ---------- ตัวช่วย ---------- */
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function formatCurrency(val) {
+    const n = parseFloat(String(val).replace(/,/g, ""));
+    return (!n || n === 0) ? "-" : n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function loading(title) {
+    Swal.fire({ title: title, allowOutsideClick: false, allowEscapeKey: false, didOpen: () => Swal.showLoading() });
+}
+
+function show(viewId) {
+    ["search-view", "data-view", "admin-view"].forEach((id) => $(id).classList.toggle("hidden", id !== viewId));
+    window.scrollTo({ top: 0 });
+}
+
+/* ---------- เรียก API (Apps Script) ---------- */
+async function api(action, payload) {
+    if (DEMO) return demoApi(action, payload || {});
+    // ใช้ text/plain เพื่อไม่ให้เบราว์เซอร์ส่ง preflight (CORS) ซึ่ง Apps Script ไม่รองรับ
+    const res = await fetch(CONFIG.API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(Object.assign({ action: action }, payload || {}))
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ");
+    return data;
+}
+
+/* ---------- โลโก้ ---------- */
+document.querySelectorAll("img.logo").forEach((img) => {
+    img.src = "logo.png";
+    img.onerror = () => {
+        img.onerror = () => { img.style.display = "none"; };
+        img.crossOrigin = "anonymous";
+        img.src = CONFIG.LOGO_FALLBACK;
+    };
+});
+
+/* ---------- ปี / ข้อความ ณ วันที่ ---------- */
+function applyConfig(cfg) {
+    state.config = cfg;
+    document.querySelectorAll(".year-text").forEach((el) => (el.textContent = cfg.year));
+    document.querySelectorAll(".asof-text").forEach((el) => (el.textContent = cfg.asOf));
+}
+
+async function loadConfig() {
+    try {
+        const d = await api("config");
+        applyConfig(d.config);
+    } catch (e) {
+        Swal.fire("เชื่อมต่อระบบไม่ได้", e.message, "error");
+    }
+}
+
+$("current-year").textContent = new Date().getFullYear() + 543;
+
+/* ---------- ค้นหาสมาชิก ---------- */
+$("nationalId").addEventListener("input", (e) => { e.target.value = e.target.value.replace(/\D/g, ""); });
+
+$("search-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = $("nationalId").value.trim();
+    if (!/^\d{13}$/.test(id)) {
+        return Swal.fire({ icon: "warning", title: "เลขบัตรไม่ครบ", text: "กรุณากรอกเลขบัตรประชาชน 13 หลัก" });
+    }
+    loading("กำลังดึงข้อมูล...");
+    try {
+        const d = await api("search", { nationalId: id });
+        Swal.close();
+        if (d.config) applyConfig(d.config);
+        if (!d.found) {
+            return Swal.fire({ icon: "error", title: "ไม่พบข้อมูล", text: "กรุณาตรวจสอบเลขบัตรประชาชนอีกครั้ง" });
+        }
+        state.nationalId = id;
+        state.member = d.member;
+        renderMember();
+    } catch (err) {
+        Swal.fire("ผิดพลาด", err.message, "error");
+    }
+});
+
+function rowsHtml(list, f, valueClass) {
+    return list.map((r) =>
+        '<div class="row-item"><span class="data-label">' + esc(r[0]) +
+        '</span><span class="data-value ' + (valueClass || "") + '">' + esc(formatCurrency(f[r[1]])) + "</span></div>"
+    ).join("");
+}
+
+function renderMember() {
+    const f = state.member.fields;
+    $("memberName").textContent = f["ชื่อสมาชิก"] || "-";
+    $("memberIdDisplay").textContent = f["ทะเบียน"] || "-";
+    $("assets-list").innerHTML = rowsHtml(ASSETS, f, "");
+    $("loans-list").innerHTML = rowsHtml(LOANS, f, "text-orange-600");
+    $("agreement").checked = false;
+    setConfirmedView(state.member.confirmedText);
+    show("data-view");
+}
+
+function setConfirmedView(text) {
+    const confirmed = !!text;
+    $("stamp").classList.toggle("hidden", !confirmed);
+    $("stamp-text").textContent = text || "";
+    $("confirmation-section").classList.toggle("hidden", confirmed);
+}
+
+$("backButton").addEventListener("click", () => {
+    state.member = null;
+    $("nationalId").value = "";
+    show("search-view");
+});
+
+/* ---------- สร้าง PDF จากพื้นที่ #capture ---------- */
+async function buildPdf() {
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const canvas = await html2canvas($("capture"), { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false });
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF("p", "mm", "a4");
+    const pageW = pdf.internal.pageSize.getWidth();
+    const pageH = pdf.internal.pageSize.getHeight();
+    const margin = 10;
+    let w = pageW - margin * 2;
+    let h = (canvas.height * w) / canvas.width;
+    if (h > pageH - margin * 2) {            // สูงเกินหน้า → ย่อให้พอดีหน้าเดียว
+        h = pageH - margin * 2;
+        w = (canvas.width * h) / canvas.height;
+    }
+    pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", (pageW - w) / 2, margin, w, h);
+    return pdf;
+}
+
+function pdfFileName() {
+    return "ยืนยันยอด_" + (state.config ? state.config.year : "") + "_" + (state.member.fields["ทะเบียน"] || "member") + ".pdf";
+}
+
+$("exportPdfButton").addEventListener("click", async () => {
+    loading("กำลังสร้าง PDF...");
+    try {
+        const pdf = await buildPdf();
+        pdf.save(pdfFileName());
+        Swal.close();
+    } catch (err) {
+        Swal.fire("ผิดพลาด", "ไม่สามารถสร้าง PDF ได้", "error");
+    }
+});
+
+/* ---------- ยืนยันยอด ---------- */
+$("confirm-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const ask = await Swal.fire({
+        title: "ยืนยันความถูกต้อง?",
+        text: "ระบบจะบันทึกการยืนยันและสร้างเอกสาร PDF ไว้เป็นหลักฐาน",
+        icon: "question", showCancelButton: true,
+        confirmButtonColor: "#059669", confirmButtonText: "ยืนยัน", cancelButtonText: "ยกเลิก"
+    });
+    if (!ask.isConfirmed) return;
+
+    loading("กำลังบันทึกและสร้าง PDF...");
+    try {
+        const prep = await api("prepare");                       // เวลาอ้างอิงจากเซิร์ฟเวอร์
+        setConfirmedView("ยืนยันออนไลน์: " + prep.text);        // แสดงตราประทับก่อนถ่ายภาพ
+        let pdf;
+        try { pdf = await buildPdf(); }
+        catch (err) { setConfirmedView(""); throw new Error("ไม่สามารถสร้างภาพเพื่อทำ PDF ได้"); }
+
+        const pdfBase64 = pdf.output("datauristring").split(",")[1];
+        let r;
+        try {
+            r = await api("confirm", { nationalId: state.nationalId, epoch: prep.epoch, pdfBase64: pdfBase64 });
+        } catch (err) { setConfirmedView(""); throw err; }
+
+        state.member.confirmedText = r.confirmedText;
+        setConfirmedView(r.confirmedText);
+        const done = await Swal.fire({
+            icon: "success", title: "บันทึกสำเร็จ",
+            text: "ยืนยันยอดเรียบร้อยแล้ว สามารถดาวน์โหลดเอกสาร PDF เก็บไว้เป็นหลักฐานได้",
+            showCancelButton: true, confirmButtonText: "ดาวน์โหลด PDF", cancelButtonText: "ปิด",
+            confirmButtonColor: "#6d28d9"
+        });
+        if (done.isConfirmed) pdf.save(pdfFileName());
+    } catch (err) {
+        Swal.fire("ผิดพลาด", err.message, "error");
+    }
+});
+
+/* =====================================================================
+ * ส่วนตั้งค่าสำหรับเจ้าหน้าที่
+ * ===================================================================== */
+async function openAdmin() {
+    const r = await Swal.fire({
+        title: "เข้าสู่ส่วนตั้งค่า", input: "password", inputLabel: "รหัสผ่านผู้ดูแลระบบ",
+        inputAttributes: { autocomplete: "current-password" },
+        showCancelButton: true, confirmButtonText: "เข้าสู่ระบบ", cancelButtonText: "ยกเลิก", confirmButtonColor: "#6d28d9"
+    });
+    if (!r.isConfirmed || !r.value) return;
+    state.adminPw = r.value;
+    await refreshAdmin(true);
+}
+
+async function refreshAdmin(enter) {
+    loading("กำลังโหลด...");
+    try {
+        const d = await api("adminStatus", { password: state.adminPw });
+        Swal.close();
+        renderAdmin(d);
+        if (enter) show("admin-view");
+    } catch (err) {
+        Swal.fire("ผิดพลาด", err.message, "error");
+        if (enter) state.adminPw = "";
+    }
+}
+
+let adminData = null;
+function renderAdmin(d) {
+    adminData = d;
+    $("adm-active-year").textContent = d.activeYear;
+    $("adm-active-asof").textContent = d.asOf;
+    $("adm-years").innerHTML = d.years.slice().reverse().map((y) =>
+        '<tr class="border-b border-slate-50"><td class="py-2 pr-3 font-bold">' + y.year +
+        (y.year === d.activeYear ? ' <span class="ml-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-medium">ใช้งานอยู่</span>' : "") +
+        '</td><td class="py-2 pr-3 text-right">' + y.members.toLocaleString("th-TH") +
+        '</td><td class="py-2 pr-3 text-right">' + y.confirmed.toLocaleString("th-TH") +
+        '</td><td class="py-2"><a class="text-violet-700 underline" target="_blank" rel="noopener" href="' + esc(y.sheetUrl) + '">ชีต</a>' +
+        (y.folderUrl ? ' · <a class="text-violet-700 underline" target="_blank" rel="noopener" href="' + esc(y.folderUrl) + '">โฟลเดอร์ PDF</a>' : "") +
+        "</td></tr>"
+    ).join("");
+
+    const opts = d.years.slice().reverse().map((y) => '<option value="' + y.year + '">' + y.year + "</option>").join("");
+    $("adm-set-year").innerHTML = opts;
+    $("adm-set-year").value = d.activeYear;
+    $("adm-set-asof").value = d.asOf;
+    $("adm-new-source").innerHTML = '<option value="">ปีล่าสุด (อัตโนมัติ)</option>' + opts;
+    $("adm-new-year").value = d.suggestedYear;
+}
+
+$("adm-set-year").addEventListener("change", () => {
+    const y = adminData && adminData.years.find((x) => String(x.year) === $("adm-set-year").value);
+    if (y) $("adm-set-asof").value = y.asOf;
+});
+
+$("adm-set-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    loading("กำลังบันทึก...");
+    try {
+        const r = await api("adminSetYear", { password: state.adminPw, year: $("adm-set-year").value, asOf: $("adm-set-asof").value });
+        await loadConfig();
+        await refreshAdmin(false);
+        Swal.fire({ icon: "success", title: "สำเร็จ", text: r.message });
+    } catch (err) { Swal.fire("ผิดพลาด", err.message, "error"); }
+});
+
+$("adm-create-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const year = $("adm-new-year").value;
+    const ask = await Swal.fire({
+        title: "สร้างปี " + year + " ?",
+        text: "ระบบจะสร้างชีต “ยืนยันยอด " + year + "” และโฟลเดอร์ “ยืนยันยอด สอ.สสท. " + year + "”",
+        icon: "question", showCancelButton: true, confirmButtonText: "สร้าง", cancelButtonText: "ยกเลิก", confirmButtonColor: "#6d28d9"
+    });
+    if (!ask.isConfirmed) return;
+    loading("กำลังสร้างชีตและโฟลเดอร์...");
+    try {
+        const r = await api("adminCreateYear", {
+            password: state.adminPw, year: year, asOf: $("adm-new-asof").value,
+            sourceYear: $("adm-new-source").value,
+            mode: document.querySelector('input[name="adm-mode"]:checked').value,
+            activate: $("adm-new-activate").checked
+        });
+        $("adm-new-asof").value = "";
+        await loadConfig();
+        await refreshAdmin(false);
+        Swal.fire({ icon: "success", title: "สร้างสำเร็จ", text: r.message });
+    } catch (err) { Swal.fire("ผิดพลาด", err.message, "error"); }
+});
+
+$("adminLink").addEventListener("click", openAdmin);
+$("adminExit").addEventListener("click", () => { state.adminPw = ""; show("search-view"); });
+
+/* =====================================================================
+ * โหมดทดลอง (ใช้เมื่อยังไม่ได้ใส่ API_URL) — ไม่เชื่อมต่อ Google
+ * ===================================================================== */
+const demo = { year: 2568, asOf: "31 ธันวาคม 2568", years: [2567, 2568] };
+async function demoApi(action, p) {
+    await new Promise((r) => setTimeout(r, 400));
+    const now = new Date();
+    const stamp = now.toLocaleString("th-TH-u-ca-buddhist", { hour12: false });
+    switch (action) {
+        case "config": return { ok: true, config: { year: demo.year, asOf: demo.asOf } };
+        case "search": return { ok: true, found: true, config: { year: demo.year, asOf: demo.asOf }, member: { confirmedText: "", fields: {
+            "ชื่อสมาชิก": "นายตัวอย่าง ทดสอบระบบ", "ทะเบียน": "012345", "ทุนเรือนหุ้น": 605500, "รับฝากออมพิเศษ": 53514.34,
+            "เงินกู้สามัญ": 566000, "เงินกู้ฉุกเฉิน": 0 } } };
+        case "prepare": return { ok: true, epoch: now.getTime(), text: stamp };
+        case "confirm": return { ok: true, confirmedText: "ยืนยันออนไลน์: " + stamp };
+        default:
+            if (p.password !== "demo") throw new Error("รหัสผ่านไม่ถูกต้อง (โหมดทดลองใช้รหัส demo)");
+            if (action === "adminSetYear") { demo.year = Number(p.year); demo.asOf = p.asOf || ("31 ธันวาคม " + p.year); return { ok: true, message: "ตั้งปีที่ยืนยันยอดเป็น " + p.year + " แล้ว" }; }
+            if (action === "adminCreateYear") { demo.years.push(Number(p.year)); if (p.activate) { demo.year = Number(p.year); demo.asOf = p.asOf || ("31 ธันวาคม " + p.year); } return { ok: true, message: "สร้างแผ่นงานและโฟลเดอร์เรียบร้อย (โหมดทดลอง)" }; }
+            return { ok: true, activeYear: demo.year, asOf: demo.asOf, suggestedYear: Math.max.apply(null, demo.years) + 1,
+                years: demo.years.map((y) => ({ year: y, members: 1200, confirmed: y === 2567 ? 1100 : 35, asOf: "31 ธันวาคม " + y, sheetUrl: "#", folderUrl: "#" })) };
+    }
+}
+
+/* เริ่มต้น */
+loadConfig();
+if (location.hash === "#admin") openAdmin();
+</script>
+</body>
+</html>
