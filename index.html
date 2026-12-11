@@ -189,7 +189,7 @@
         </form>
 
         <form id="adm-create-form" class="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm space-y-4">
-            <h3 class="font-bold text-slate-800">สร้างปีใหม่ (สร้างชีต + โฟลเดอร์เก็บ PDF)</h3>
+            <h3 class="font-bold text-slate-800">สร้างปีใหม่ (ไฟล์ Google Sheet ใหม่ + โฟลเดอร์เก็บ PDF)</h3>
             <div class="grid sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-sm text-slate-600 mb-1" for="adm-new-year">ปี พ.ศ. ที่ต้องการสร้าง</label>
@@ -211,7 +211,7 @@
                 </div>
             </div>
             <label class="flex items-center gap-2"><input id="adm-new-activate" type="checkbox" checked class="accent-violet-600"> ตั้งเป็นปีที่เปิดให้ยืนยันยอดทันที</label>
-            <p class="text-sm text-slate-500">ชีตจะชื่อ “ยืนยันยอด &lt;ปี&gt;” และโฟลเดอร์จะชื่อ “ยืนยันยอด สอ.สสท. &lt;ปี&gt;” ในโฟลเดอร์ที่กำหนดไว้</p>
+            <p class="text-sm text-slate-500">ระบบจะสร้างไฟล์ Google Sheet ใหม่ของปีนั้นโดยเฉพาะ (แท็บ “ยืนยันยอด &lt;ปี&gt;”) แยกจากปีเก่า จึงแชร์ให้เจ้าหน้าที่ได้โดยไม่เห็นข้อมูลปีเก่า และสร้างโฟลเดอร์ “ยืนยันยอด สอ.สสท. &lt;ปี&gt;” ในโฟลเดอร์ที่กำหนดไว้ แล้วย้ายไฟล์ชีตเข้าไปเก็บไว้ในโฟลเดอร์นั้น</p>
             <button type="submit" class="btn-3d btn-violet px-6 py-3">สร้างปีใหม่</button>
         </form>
 
@@ -539,7 +539,7 @@ function renderAdmin(d) {
         (y.year === d.activeYear ? ' <span class="ml-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-medium">ใช้งานอยู่</span>' : "") +
         '</td><td class="py-2 pr-3 text-right">' + y.members.toLocaleString("th-TH") +
         '</td><td class="py-2 pr-3 text-right">' + y.confirmed.toLocaleString("th-TH") +
-        '</td><td class="py-2"><a class="text-violet-700 underline" target="_blank" rel="noopener" href="' + esc(y.sheetUrl) + '">ชีต</a>' +
+        '</td><td class="py-2">' + (y.sheetUrl ? '<a class="text-violet-700 underline" target="_blank" rel="noopener" href="' + esc(y.sheetUrl) + '">ไฟล์ชีต</a>' : '<span class="text-red-600">เปิดไฟล์ชีตไม่ได้</span>') +
         (y.folderUrl ? ' · <a class="text-violet-700 underline" target="_blank" rel="noopener" href="' + esc(y.folderUrl) + '">โฟลเดอร์ PDF</a>' : "") +
         "</td></tr>"
     ).join("");
@@ -574,7 +574,7 @@ $("adm-create-form").addEventListener("submit", async (e) => {
     const year = $("adm-new-year").value;
     const ask = await Swal.fire({
         title: "สร้างปี " + year + " ?",
-        text: "ระบบจะสร้างชีต “ยืนยันยอด " + year + "” และโฟลเดอร์ “ยืนยันยอด สอ.สสท. " + year + "”",
+        text: "ระบบจะสร้างไฟล์ Google Sheet ใหม่ของปี " + year + " และโฟลเดอร์ “ยืนยันยอด สอ.สสท. " + year + "”",
         icon: "question", showCancelButton: true, confirmButtonText: "สร้าง", cancelButtonText: "ยกเลิก", confirmButtonColor: "#6d28d9"
     });
     if (!ask.isConfirmed) return;
